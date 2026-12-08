@@ -24,9 +24,26 @@ button{margin-top:16px;font:inherit;font-weight:650;padding:10px 18px;min-height
   // Estilos e melhorias de acessibilidade aplicados ao dashboard depois de montado.
   const extraCss = "@media(max-width:680px){.monthly-chart{height:245px;gap:2px;padding:0;justify-content:space-between;overflow-x:hidden;overflow-y:hidden}.month-column{flex:1 1 0;min-width:0}.stack{width:min(28px,72%);height:175px}.month-total{font-size:8px;white-space:nowrap}.month-column>small{font-size:8px;line-height:1;white-space:nowrap;transform:scale(.78)}}@media(max-width:420px){.monthly-chart{height:225px}.stack{width:min(22px,68%);height:155px}.month-column>small{display:none}}" +
     "@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}" +
-    "table{display:block;max-width:100%;overflow-x:auto}" +
+    "html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{overflow-wrap:break-word}img,svg,canvas{max-width:100%}main{padding:clamp(10px,3vw,28px)}section,.metric,.hero{min-width:0}" +
+    ".section-grid>*{min-width:0}.section-head{flex-wrap:wrap}.legend{flex-wrap:wrap;gap:6px 14px}.table-controls{flex-wrap:wrap}.table-controls input,.table-controls select{max-width:100%}" +
+    ".actions{flex-wrap:wrap}.hero-meta{gap:8px 22px}footer{flex-wrap:wrap}.table-wrap{max-width:100%;-webkit-overflow-scrolling:touch}.table-wrap:focus-visible{outline:3px solid #8fc7ef}" +
+    ".project-bar>*{min-width:0}.project-copy strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}" +
+    "@media(min-width:681px) and (max-width:1100px){.metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}" +
+    "@media(max-width:1050px){.section-grid{grid-template-columns:minmax(0,1fr)}}" +
+    "@media(max-width:680px){section{padding:18px 14px}.hero{padding:22px 16px 26px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.metric{padding:14px 12px}.metric strong{font-size:clamp(18px,6vw,24px)}.weekday{grid-template-columns:62px minmax(0,1fr) 52px}.donut{width:150px;height:150px}.donut:after{width:100px;height:100px}.split-notes{grid-template-columns:1fr}}" +
+    "@media(max-width:360px){.metrics{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}}" +
+    "@media(min-width:1800px){main{max-width:1680px}}" +
+    ".dashboard-filter{flex-wrap:wrap}.dashboard-filter>div{flex:1 1 220px}.dashboard-filter select{max-width:100%}.advanced-actions{flex-wrap:wrap}.advanced-actions input{min-width:0}.heat-calendar{grid-template-columns:repeat(auto-fill,minmax(26px,1fr))}.heat-cell{padding:0;min-width:0;min-height:0}.advanced-card{min-width:0}" +
+    "@media(max-width:900px){.advanced-grid{grid-template-columns:minmax(0,1fr)}}" +
+    "@media(max-width:480px){.comparison-grid,.quality-list{grid-template-columns:minmax(0,1fr)}}" +
+    ".rh-visual,.rh-kpi,.rh-category{min-width:0}" +
+    "@media(min-width:681px){.monthly-chart{overflow-x:auto}}" +
+    "@media(max-width:1100px){.month-column{min-width:44px}.monthly-chart{gap:6px}}" +
+    "@media(max-width:600px){.rh-visual-grid{grid-template-columns:minmax(0,1fr)}}" +
+    "@media(max-width:480px){.effort-project-grid .rh-bar{grid-template-columns:minmax(0,1fr) minmax(24px,.4fr) max-content!important}}" +
+    "@media(max-width:680px){.monthly-chart{overflow-x:auto!important;justify-content:flex-start!important;gap:6px!important;padding:28px 6px 0!important}.month-column{flex:0 0 62px!important;min-width:62px!important}.month-column>small{display:none!important}.month-total{font-size:9px!important}.donut-copy strong{font-size:20px}.donut-copy span{font-size:10px}.dashboard-filter select{min-width:96px}.dashboard-filter>div{flex-basis:100%}}" +
     "@media(pointer:coarse){button,select{min-height:44px}}";
-  const enhance = "document.querySelectorAll('.heat-cell[title]').forEach(function(b){b.setAttribute('aria-label',b.title)});document.querySelectorAll('table').forEach(function(t){t.setAttribute('tabindex','0')});";
+  const enhance = "document.querySelectorAll('.heat-cell[title]').forEach(function(b){b.setAttribute('aria-label',b.title)});document.querySelectorAll('.table-wrap').forEach(function(t){t.setAttribute('tabindex','0')});";
   async function load() {
     const status = document.getElementById("status");
     status.innerHTML = '<div class="spin" aria-hidden="true"></div><h1>A carregar dashboard…</h1><p>Isto pode demorar alguns segundos.</p>';
@@ -36,10 +53,18 @@ button{margin-top:16px;font:inherit;font-weight:650;padding:10px 18px;min-height
         if (!r.ok) throw new Error("Parte " + (i + 1) + " indisponível (" + r.status + ")");
         return r.text();
       }));
-      const html = parts.join("")
-        .replace("</head>", "<style>" + extraCss + "</style></head>")
-        .replace("</body>", "<script>" + enhance + "<\/script></body>");
-      document.open(); document.write(html); document.close();
+      let full = parts.join("");
+      // Corrige "yf is not defined": o script que declara os filtros tem de correr antes dos que os usam.
+      const a = full.indexOf('<script id="dashboard-filter-script">');
+      if (a > -1) {
+        const b = full.indexOf("<\/script>", a) + 9;
+        const blk = full.slice(a, b), c = full.indexOf('<script id="advanced-dashboard-script">');
+        if (c > -1 && c < a) full = full.slice(0, c) + blk + full.slice(c, a) + full.slice(b);
+      }
+      const html = full;
+      const k = html.lastIndexOf("</body>");
+      const finalHtml = html.slice(0, k) + "<style>" + extraCss + "</style><script>" + enhance + "<\/script>" + html.slice(k);
+      document.open(); document.write(finalHtml); document.close();
     } catch (e) {
       status.innerHTML = '<h1>Não foi possível carregar</h1><p></p><button type="button">Tentar novamente</button>';
       status.querySelector("p").textContent = e.message;
