@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard de horas</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;background:#f3f6f9;color:#102a43;display:grid;place-items:center;min-height:100vh;margin:0}.box{background:#fff;border:1px solid #d8e2eb;border-radius:12px;padding:24px;max-width:520px;box-shadow:0 10px 30px #102a4314}p{color:#63788b}</style>
+</head>
+<body>
+<div class="box" id="status"><h1>A carregar dashboard…</h1><p>Estamos a preparar o relatório completo.</p></div>
+<script>
+(async()=>{
+ try{
+  let html="";
+  for(let i=1;i<=18;i++){
+   const r=await fetch("parts/dashboard-"+String(i).padStart(2,"0")+".txt");
+   if(!r.ok) throw new Error("Parte "+i+" indisponível ("+r.status+")");
+   html+=await r.text();
+  }
+  document.open(); document.write(html); document.close();
+ }catch(e){
+  document.getElementById("status").innerHTML="<h1>Não foi possível carregar</h1><p>"+e.message+"</p>";
+ }
+})();
+</script>
+</body>
+</html>
