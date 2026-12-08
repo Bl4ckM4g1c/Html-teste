@@ -1,1 +1,194 @@
-<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dashboard de horas</title></head><body><div id="status"><h1>A carregar dashboard…</h1><p>Versão responsiva.</p></div><script>(async()=>{try{let html="";for(let i=1;i<=18;i++){const r=await fetch("parts/dashboard-"+String(i).padStart(2,"0")+".txt");if(!r.ok)throw new Error("Parte "+i+" indisponível ("+r.status+")");html+=await r.text()}html=html.replace("</head>","<style>@media(max-width:680px){.monthly-chart{height:245px;gap:2px;padding:0;justify-content:space-between;overflow-x:hidden;overflow-y:hidden}.month-column{flex:1 1 0;min-width:0}.stack{width:min(28px,72%);height:175px}.month-total{font-size:8px;white-space:nowrap}.month-column>small{font-size:8px;line-height:1;white-space:nowrap;transform:scale(.78)}}@media(max-width:420px){.monthly-chart{height:225px}.stack{width:min(22px,68%);height:155px}.month-column>small{display:none}}</style></head>");document.open();document.write(html);document.close()}catch(e){document.getElementById("status").innerHTML="<h1>Não foi possível carregar</h1><p>"+e.message+"</p>"}})();</script></body></html>
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Dashboard responsivo de horas e desenvolvimento.">
+  <title>Dashboard de horas</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page-bg: #f1f5f9;
+      --page-text: #0f172a;
+      --muted-text: #64748b;
+      --tool-bg: rgba(255,255,255,.92);
+      --tool-border: #cbd5e1;
+      --tool-shadow: 0 8px 24px rgba(15,23,42,.12);
+      --focus: #2563eb;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page-bg: #0f172a;
+      --page-text: #e2e8f0;
+      --muted-text: #94a3b8;
+      --tool-bg: rgba(30,41,59,.94);
+      --tool-border: #475569;
+      --tool-shadow: 0 8px 24px rgba(0,0,0,.28);
+      --focus: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--page-bg); }
+    body { margin: 0; background: var(--page-bg); color: var(--page-text); }
+    button {
+      min-height: 44px;
+      border: 1px solid var(--tool-border);
+      border-radius: 10px;
+      background: var(--tool-bg);
+      color: var(--page-text);
+      padding: 8px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(.97); }
+    button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    #status {
+      max-width: 720px;
+      margin: 16vh auto;
+      padding: 28px;
+      color: var(--page-text);
+      font-family: system-ui, sans-serif;
+      text-align: center;
+    }
+    #status h1 { margin: 0 0 10px; font-size: clamp(1.35rem, 4vw, 2rem); }
+    #status p { margin: 0; color: var(--muted-text); }
+    #status progress { width: min(100%, 360px); height: 10px; margin-top: 20px; accent-color: var(--focus); }
+    .dashboard-tools {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      max-width: 1440px;
+      margin: 10px auto;
+      padding: 8px 12px;
+      background: var(--tool-bg);
+      border: 1px solid var(--tool-border);
+      border-radius: 12px;
+      box-shadow: var(--tool-shadow);
+      backdrop-filter: blur(10px);
+      font: 14px/1.35 system-ui, sans-serif;
+    }
+    .dashboard-tools .tool-status { margin-right: auto; color: var(--muted-text); }
+    .dashboard-tools button { font-size: 13px; }
+    @media (max-width: 680px) {
+      .dashboard-tools { top: 4px; margin: 4px 8px; }
+      .dashboard-tools .tool-status { flex-basis: 100%; order: 3; }
+      .monthly-chart { height: 245px; gap: 2px; padding: 0; justify-content: space-between; overflow-x: hidden; overflow-y: hidden; }
+      .month-column { flex: 1 1 0; min-width: 0; }
+      .stack { width: min(28px, 72%); height: 175px; }
+      .month-total { font-size: 8px; white-space: nowrap; }
+      .month-column > small { font-size: 8px; line-height: 1; white-space: nowrap; transform: scale(.78); }
+    }
+    @media (max-width: 420px) {
+      .monthly-chart { height: 225px; }
+      .stack { width: min(22px, 68%); height: 155px; }
+      .month-column > small { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="status" aria-live="polite">
+    <h1>A carregar dashboard…</h1>
+    <p id="status-message">A preparar os dados.</p>
+    <progress id="load-progress" max="18" value="0" aria-label="Progresso de carregamento"></progress>
+  </main>
+  <script>
+    (() => {
+      const PART_COUNT = 18;
+      const partsPath = i => "parts/dashboard-" + String(i).padStart(2, "0") + ".txt";
+      const status = document.getElementById("status");
+      const message = document.getElementById("status-message");
+      const progress = document.getElementById("load-progress");
+
+      function showError(error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        status.innerHTML = "";
+        const heading = document.createElement("h1");
+        heading.textContent = "Não foi possível carregar o dashboard";
+        const text = document.createElement("p");
+        text.textContent = detail;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Tentar novamente";
+        retry.style.marginTop = "18px";
+        retry.addEventListener("click", () => window.location.reload());
+        status.append(heading, text, retry);
+      }
+
+      async function loadPart(i) {
+        const response = await fetch(partsPath(i), { cache: "no-store" });
+        if (!response.ok) throw new Error("Parte " + i + " indisponível (" + response.status + ")");
+        const html = await response.text();
+        progress.value = i;
+        message.textContent = "A carregar parte " + i + " de " + PART_COUNT + "…";
+        return html;
+      }
+
+      function addTools() {
+        const tools = document.createElement("div");
+        tools.className = "dashboard-tools";
+        tools.setAttribute("role", "toolbar");
+        tools.setAttribute("aria-label", "Controlos do dashboard");
+
+        const label = document.createElement("span");
+        label.className = "tool-status";
+        label.textContent = "Dashboard carregado";
+        tools.appendChild(label);
+
+        const theme = document.createElement("button");
+        theme.type = "button";
+        theme.setAttribute("aria-label", "Alternar tema");
+        const savedTheme = localStorage.getItem("dashboard-theme");
+        if (savedTheme === "dark") document.documentElement.dataset.theme = "dark";
+        const updateThemeLabel = () => {
+          theme.textContent = document.documentElement.dataset.theme === "dark" ? "☀️ Tema claro" : "🌙 Tema escuro";
+        };
+        updateThemeLabel();
+        theme.addEventListener("click", () => {
+          const dark = document.documentElement.dataset.theme === "dark";
+          if (dark) delete document.documentElement.dataset.theme;
+          else document.documentElement.dataset.theme = "dark";
+          localStorage.setItem("dashboard-theme", dark ? "light" : "dark");
+          updateThemeLabel();
+        });
+        tools.appendChild(theme);
+
+        const expand = document.createElement("button");
+        expand.type = "button";
+        expand.textContent = "Expandir tudo";
+        expand.addEventListener("click", () => document.querySelectorAll("details").forEach(item => item.open = true));
+        tools.appendChild(expand);
+
+        const collapse = document.createElement("button");
+        collapse.type = "button";
+        collapse.textContent = "Recolher tudo";
+        collapse.addEventListener("click", () => document.querySelectorAll("details").forEach(item => item.open = false));
+        tools.appendChild(collapse);
+
+        document.body.prepend(tools);
+      }
+
+      async function start() {
+        try {
+          const html = (await Promise.all(Array.from({ length: PART_COUNT }, (_, index) => loadPart(index + 1)))).join("");
+          document.open();
+          document.write(html);
+          document.close();
+          addTools();
+          window.__dashboardReady = true;
+        } catch (error) {
+          showError(error);
+        }
+      }
+
+      start();
+    })();
+  </script>
+</body>
+</html>
